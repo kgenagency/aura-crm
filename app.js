@@ -1,5 +1,5 @@
 /* ================= AURA CRM (na osnovu COMPLETE CRM) ================= */
-const APP_BUILD = '202612080930';
+const APP_BUILD = '202612081015';
 try { fetch(location.pathname + '?chk=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/HTML_BUILD="(\d+)"/); if (m && m[1] > APP_BUILD && sessionStorage.getItem('aura_upd') !== m[1]) { sessionStorage.setItem('aura_upd', m[1]); location.replace(location.pathname + '?v=' + m[1]); } }).catch(() => {}); } catch (e) {}
 if (window.HTML_BUILD !== APP_BUILD) {
   // stranica i kod nisu iste verzije (keš) → učitaj ponovo sveže
@@ -8,7 +8,15 @@ if (window.HTML_BUILD !== APP_BUILD) {
 const SUPABASE_URL = window.CRM_SUPABASE_URL || '';
 const SUPABASE_ANON_KEY = window.CRM_SUPABASE_ANON_KEY || '';
 const AUTH_DOMAIN = 'complete-crm.local';
-const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { storageKey: 'aura-crm-auth' } });
+/* prijava: „Zapamti ovaj uređaj“ = sesija u localStorage (ostaje i posle zatvaranja pregledača), inače samo dok je tab otvoren */
+const REMEMBER_KEY = 'aura:remember', LASTUSER_KEY = 'aura:last_user';
+const rememberOn = () => { try { return localStorage.getItem(REMEMBER_KEY) !== '0'; } catch (e) { return true; } };
+const AUTH_STORE = {
+  getItem: (k) => { try { return localStorage.getItem(k) ?? sessionStorage.getItem(k); } catch (e) { return null; } },
+  setItem: (k, v) => { try { if (rememberOn()) { localStorage.setItem(k, v); sessionStorage.removeItem(k); } else { sessionStorage.setItem(k, v); localStorage.removeItem(k); } } catch (e) {} },
+  removeItem: (k) => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) {} },
+};
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { storageKey: 'aura-crm-auth', storage: AUTH_STORE, persistSession: true, autoRefreshToken: true } });
 
 const STATUSES = [
   { key: 'new', label: 'Nova' },
@@ -40,7 +48,7 @@ const FMT = { reel: 'Reel', carousel: 'Carousel', story: 'Story', post: 'Post', 
 const PURPOSE = { post: 'Samo objava', both: 'Objava + reklama', ad: 'Samo reklama' };
 const PRIO = { high: 'Visok', medium: 'Srednji', low: 'Nizak' };
 const CAT = { dizajn: 'Dizajn', tekst: 'Tekst', funkcija: 'Funkcija', proizvod: 'Proizvod', materijal: 'Materijal', ostalo: 'Ostalo' };
-const PEOPLE = window.CRM_TEAM || { lazar: { name: 'Lazar', voc: 'Lazare', f: false, line: 'Neka današnji dan miriše na uspeh ✨' } };
+const PEOPLE = window.CRM_TEAM || { lazar: { name: 'Lazar', voc: 'Lazare', f: false } };
 const ADMIN = window.CRM_ADMIN || Object.keys(PEOPLE)[0];
 /* dugmad za članove tima se prave iz PEOPLE (config.js → CRM_TEAM) */
 (function teamButtons() {
@@ -3549,6 +3557,7 @@ function bindEvents() {
   $('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault(); $('loginErr').style.display = 'none'; if (soundOn()) audioCtx();
     const un = $('loginUser').value.trim().toLowerCase();
+    try { const rem = !$('loginRemember') || $('loginRemember').checked; localStorage.setItem(REMEMBER_KEY, rem ? '1' : '0'); if (rem) localStorage.setItem(LASTUSER_KEY, un); else localStorage.removeItem(LASTUSER_KEY); } catch (x) {}
     const pre = PEOPLE[un] ? playSplash({ username: un, display: PEOPLE[un].name }) : null; // odmah, dok traje klik: animacija + zvuk
     try { await enterApp(await signIn($('loginUser').value, $('loginPass').value), false, pre); }
     catch (err) { console.error('login', err); if (pre) { introFade(); const sp = $('splash'); if (sp) sp.classList.add('hide'); } $('loginErr').style.display = 'block'; }
@@ -6106,6 +6115,7 @@ async function enterApp(user, restored, pre) {
 
 (async function init() {
   bindEvents(); botBind(); chatBind();
+  try { const r = $('loginRemember'); if (r) r.checked = rememberOn(); const lu = localStorage.getItem(LASTUSER_KEY); if (lu && $('loginUser')) { const put = () => { if ($('loginUser').value !== lu) $('loginUser').value = lu; }; put(); setTimeout(put, 600); setTimeout(put, 1500); } } catch (x) {}
   const { data } = await sb.auth.getSession();
   if (data.session) { try { await enterApp(userFrom(data.session.user), true); } catch (e) { console.error(e); } }
 })();
