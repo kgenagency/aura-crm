@@ -653,7 +653,7 @@ drop trigger if exists a_task_trg on a_products;        create trigger a_task_tr
 drop trigger if exists a_task_trg on a_story_sections;  create trigger a_task_trg before insert or update on a_story_sections for each row execute function a_task_fn();
 
 -- postojeći zaduženi (objave) dobijaju vreme dodele
-update a_posts set task_at = created_at, task_by = lower(coalesce(created_by, 'aura')) where coalesce(array_length(assignees,1),0) > 0 and task_at is null;
+update a_posts set task_at = created_at, task_by = lower(coalesce(created_by, 'lazar')) where coalesce(array_length(assignees,1),0) > 0 and task_at is null;
 update a_returns set task_at = created_at where coalesce(array_length(assignees,1),0) > 0 and task_at is null;
 
 -- v18: istorija beleški (kad je beleška završena)
@@ -681,7 +681,7 @@ end $$;
 
 -- ===== TIM CHAT: grupa „tim“ + privatne poruke (dm:ime1:ime2, imena po abecedi) =====
 create or replace function public.a_chat_can(ch text) returns boolean language sql stable as $$
-  select crm_user() in ('aura')
+  select crm_user() in ('lazar')
     and (ch = 'tim' or (ch ~ '^dm:[a-z]+:[a-z]+$' and crm_user() = any(string_to_array(substr(ch, 4), ':'))))
 $$;
 create table if not exists public.a_chat_messages (
@@ -709,7 +709,7 @@ begin
   new.created_at := now();
   select coalesce(array_agg(distinct x), '{}') into new.mentions from (
     select case translate(lower(m[1]), 'š', 's') when 'all' then 'svi' else translate(lower(m[1]), 'š', 's') end x
-    from regexp_matches(coalesce(new.body, ''), '@(aura|svi|all)\M', 'gi') as m) t;
+    from regexp_matches(coalesce(new.body, ''), '@(lazar|svi|all)\M', 'gi') as m) t;
   return new;
 end $$;
 drop trigger if exists a_chat_before_trg on public.a_chat_messages;
@@ -774,7 +774,7 @@ begin
   end if;
   select coalesce(array_agg(distinct x), '{}') into new.mentions from (
     select case translate(lower(m[1]), 'š', 's') when 'all' then 'svi' else translate(lower(m[1]), 'š', 's') end x
-    from regexp_matches(coalesce(new.body, ''), '@(aura|svi|all)\M', 'gi') as m) t;
+    from regexp_matches(coalesce(new.body, ''), '@(lazar|svi|all)\M', 'gi') as m) t;
   return new;
 end $$;
 
@@ -847,7 +847,7 @@ begin
   new.edited_at := now();
   select coalesce(array_agg(distinct x), '{}') into new.mentions from (
     select case translate(lower(m[1]), 'š', 's') when 'all' then 'svi' else translate(lower(m[1]), 'š', 's') end x
-    from regexp_matches(coalesce(new.body, ''), '@(aura|svi|all)\M', 'gi') as m) t;
+    from regexp_matches(coalesce(new.body, ''), '@(lazar|svi|all)\M', 'gi') as m) t;
   return new;
 end $$;
 create or replace function public.a_chat_lock() returns trigger language plpgsql as $$
@@ -875,7 +875,7 @@ alter table public.a_chat_messages add column if not exists kind text;
 alter table public.a_chat_messages drop constraint if exists a_chat_messages_kind_chk;
 alter table public.a_chat_messages add constraint a_chat_messages_kind_chk check (kind is null or kind = 'huddle');
 create or replace function public.a_chat_can(ch text) returns boolean language sql stable as $$
-  select crm_user() in ('aura')
+  select crm_user() in ('lazar')
     and (ch = 'tim' or ch like 'task:%' or (ch ~ '^dm:[a-z]+:[a-z]+$' and crm_user() = any(string_to_array(substr(ch, 4), ':'))))
 $$;
 -- push: oznake, huddle poziv, ili komentar na zadatku (tada funkcija sama bira ko prati zadatak)
@@ -893,7 +893,7 @@ end $$;
 -- tajno ime kanala za signalizaciju poziva (vide ga samo članovi tima)
 insert into public.a_private (k, v) values ('rt_room', encode(extensions.gen_random_bytes(18), 'hex')) on conflict (k) do nothing;
 create or replace function public.a_rt_room() returns text language sql stable security definer set search_path = public as $$
-  select v from public.a_private where k = 'rt_room' and crm_user() in ('aura')
+  select v from public.a_private where k = 'rt_room' and crm_user() in ('lazar')
 $$;
 revoke all on function public.a_rt_room() from public, anon;
 grant execute on function public.a_rt_room() to authenticated;
@@ -925,7 +925,7 @@ begin
   new.edited_at := now();
   select coalesce(array_agg(distinct x), '{}') into new.mentions from (
     select case translate(lower(m[1]), 'š', 's') when 'all' then 'svi' else translate(lower(m[1]), 'š', 's') end x
-    from regexp_matches(coalesce(new.body, ''), '@(aura|svi|all)\M', 'gi') as m) t;
+    from regexp_matches(coalesce(new.body, ''), '@(lazar|svi|all)\M', 'gi') as m) t;
   return new;
 end $$;
 
@@ -937,10 +937,10 @@ create table if not exists public.a_last_seen (
 );
 alter table public.a_last_seen enable row level security;
 drop policy if exists "aktivnost citanje" on public.a_last_seen;
-create policy "aktivnost citanje" on public.a_last_seen for select to authenticated using (crm_user() in ('aura'));
+create policy "aktivnost citanje" on public.a_last_seen for select to authenticated using (crm_user() in ('lazar'));
 create or replace function public.a_seen_ping(p_device text default null) returns timestamptz language sql volatile security definer set search_path = public as $$
   insert into public.a_last_seen (username, last_seen_at, device)
-  select crm_user(), now(), left(p_device, 80) where crm_user() in ('aura')
+  select crm_user(), now(), left(p_device, 80) where crm_user() in ('lazar')
   on conflict (username) do update set last_seen_at = excluded.last_seen_at, device = coalesce(excluded.device, a_last_seen.device)
   returning last_seen_at
 $$;
@@ -949,7 +949,7 @@ grant execute on function public.a_seen_ping(text) to authenticated;
 -- početne vrednosti: poslednja promena u CRM-u ili poslednja poruka u chatu
 insert into public.a_last_seen (username, last_seen_at)
 select u, max(t) from (
-  select actor u, max(at) t from public.a_audit where actor in ('aura') group by actor
+  select actor u, max(at) t from public.a_audit where actor in ('lazar') group by actor
   union all select author, max(created_at) from public.a_chat_messages group by author
   union all select username, max(last_read_at) from public.a_chat_reads group by username
 ) x group by u
@@ -1022,7 +1022,7 @@ begin
   if jsonb_typeof(new.new_row -> 'assignees') = 'array' and jsonb_array_length(new.new_row -> 'assignees') > 0
      and (new.op = 'INSERT' or ch ? 'assignees' or ch ? 'task_done_at' or ch ? 'task_prio') then rel := true; end if;
   if new.tbl like 'h\_%' and new.new_row is not null
-     and (case when new.op = 'INSERT' or new.changed is null then new.new_row::text else new.changed::text end) ~* '@(aura|svi|sve|all)' then rel := true; end if;
+     and (case when new.op = 'INSERT' or new.changed is null then new.new_row::text else new.changed::text end) ~* '@(lazar|svi|sve|all)' then rel := true; end if;
   if not rel then return new; end if;
   select v into sec from public.a_private where k = 'push_hook';
   perform net.http_post(url := 'https://treqdonahihterhaxxfw.supabase.co/functions/v1/aura-push',
@@ -1045,7 +1045,7 @@ create table if not exists public.a_shopify_log (
 );
 alter table public.a_shopify_log enable row level security;
 drop policy if exists "modul aura" on public.a_shopify_log;
-create policy "modul aura" on public.a_shopify_log for select to authenticated using (crm_user() = any (array['aura']));
+create policy "modul aura" on public.a_shopify_log for select to authenticated using (crm_user() = any (array['lazar']));
 
 -- red za slanje iz CRM-a u Shopify (stanje, cene, status); šalje se kad postoji ključ aplikacije
 create table if not exists public.a_shopify_queue (
@@ -1055,7 +1055,7 @@ create table if not exists public.a_shopify_queue (
 create unique index if not exists a_shopify_queue_open on public.a_shopify_queue(kind, ref) where done_at is null;
 alter table public.a_shopify_queue enable row level security;
 drop policy if exists "modul aura" on public.a_shopify_queue;
-create policy "modul aura" on public.a_shopify_queue for select to authenticated using (crm_user() = any (array['aura']));
+create policy "modul aura" on public.a_shopify_queue for select to authenticated using (crm_user() = any (array['lazar']));
 
 -- porudžbina sa Shopify-ja -> CRM (poziva crm-shopify; idempotentno po shopify_order_id)
 create or replace function public.a_shopify_order_in(o jsonb)
@@ -1332,7 +1332,7 @@ alter table public.a_abandoned enable row level security;
 drop policy if exists "team all" on public.a_abandoned;
 drop policy if exists "aura tim" on public.a_abandoned;
 create policy "aura tim" on public.a_abandoned for all to authenticated
-  using (crm_user() in ('aura')) with check (crm_user() in ('aura'));
+  using (crm_user() in ('lazar')) with check (crm_user() in ('lazar'));
 drop trigger if exists a_audit_trg on public.a_abandoned;
 create trigger a_audit_trg after insert or update or delete on public.a_abandoned for each row execute function public.a_audit_fn();
 
@@ -1374,7 +1374,7 @@ begin
   if jsonb_typeof(new.new_row -> 'assignees') = 'array' and jsonb_array_length(new.new_row -> 'assignees') > 0
      and (new.op = 'INSERT' or ch ? 'assignees' or ch ? 'task_done_at' or ch ? 'task_prio') then rel := true; end if;
   if new.tbl like 'h\_%' and new.new_row is not null
-     and (case when new.op = 'INSERT' or new.changed is null then new.new_row::text else new.changed::text end) ~* '@(aura|svi|sve|all)' then rel := true; end if;
+     and (case when new.op = 'INSERT' or new.changed is null then new.new_row::text else new.changed::text end) ~* '@(lazar|svi|sve|all)' then rel := true; end if;
   if not rel then return new; end if;
   select v into sec from public.a_private where k = 'push_hook';
   perform net.http_post(url := 'https://treqdonahihterhaxxfw.supabase.co/functions/v1/aura-push',
@@ -1392,7 +1392,7 @@ create or replace function public.a_push_register(p_endpoint text, p_p256dh text
 returns jsonb language plpgsql security definer set search_path to 'public' as $function$
 declare u text := crm_user(); r public.a_push_subs;
 begin
-  if u is null or u not in ('aura') then raise exception 'nije dozvoljeno'; end if;
+  if u is null or u not in ('lazar') then raise exception 'nije dozvoljeno'; end if;
   insert into public.a_push_subs (username, endpoint, p256dh, auth, device, prefs)
   values (u, p_endpoint, p_p256dh, p_auth, p_device, coalesce(p_prefs, '{"tasks":true,"done":true,"orders":true,"returns":true,"daily":true}'::jsonb))
   on conflict (endpoint) do update set username = u, p256dh = excluded.p256dh, auth = excluded.auth, device = excluded.device,
@@ -1434,15 +1434,15 @@ begin
     execute format('drop policy if exists "modul aura" on public.%I', t.table_name);
     if t.table_name not in ('a_private') then
       execute format($f$create policy "modul aura" on public.%I for all to authenticated
-        using (public.crm_user() in ('aura'))
-        with check (public.crm_user() in ('aura'))$f$, t.table_name);
+        using (public.crm_user() in ('lazar'))
+        with check (public.crm_user() in ('lazar'))$f$, t.table_name);
     end if;
   end loop;
 end $$;
 drop policy if exists "aura slike" on storage.objects;
 create policy "aura slike" on storage.objects for all to authenticated
-  using (bucket_id in ('a-screenshots','a-returns') and public.crm_user() in ('aura'))
-  with check (bucket_id in ('a-screenshots','a-returns') and public.crm_user() in ('aura'));
+  using (bucket_id in ('a-screenshots','a-returns') and public.crm_user() in ('lazar'))
+  with check (bucket_id in ('a-screenshots','a-returns') and public.crm_user() in ('lazar'));
 -- tajni ključ za pozive funkcija (isti kao PUSH_HOOK_SECRET u Edge Functions)
 insert into public.a_private (k, v) select 'push_hook', v from public.h_private where k = 'push_hook' on conflict (k) do nothing;
 drop policy if exists "aura crm screenshots upload" on storage.objects;

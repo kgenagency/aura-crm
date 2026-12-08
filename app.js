@@ -1,5 +1,5 @@
 /* ================= AURA CRM (na osnovu COMPLETE CRM) ================= */
-const APP_BUILD = '202610271100';
+const APP_BUILD = '202612080930';
 try { fetch(location.pathname + '?chk=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/HTML_BUILD="(\d+)"/); if (m && m[1] > APP_BUILD && sessionStorage.getItem('aura_upd') !== m[1]) { sessionStorage.setItem('aura_upd', m[1]); location.replace(location.pathname + '?v=' + m[1]); } }).catch(() => {}); } catch (e) {}
 if (window.HTML_BUILD !== APP_BUILD) {
   // stranica i kod nisu iste verzije (keš) → učitaj ponovo sveže
@@ -40,7 +40,7 @@ const FMT = { reel: 'Reel', carousel: 'Carousel', story: 'Story', post: 'Post', 
 const PURPOSE = { post: 'Samo objava', both: 'Objava + reklama', ad: 'Samo reklama' };
 const PRIO = { high: 'Visok', medium: 'Srednji', low: 'Nizak' };
 const CAT = { dizajn: 'Dizajn', tekst: 'Tekst', funkcija: 'Funkcija', proizvod: 'Proizvod', materijal: 'Materijal', ostalo: 'Ostalo' };
-const PEOPLE = window.CRM_TEAM || { aura: { name: 'AURA', voc: 'AURA', f: false, line: 'Neka današnji dan miriše na uspeh ✨' } };
+const PEOPLE = window.CRM_TEAM || { lazar: { name: 'Lazar', voc: 'Lazare', f: false, line: 'Neka današnji dan miriše na uspeh ✨' } };
 const ADMIN = window.CRM_ADMIN || Object.keys(PEOPLE)[0];
 /* dugmad za članove tima se prave iz PEOPLE (config.js → CRM_TEAM) */
 (function teamButtons() {
@@ -4771,7 +4771,7 @@ function chatBadges() {
   ['chatTopBadge', 'chatFabBadge', 'navChatBadge'].forEach(id => { const b = $(id); if (b) { b.textContent = t; b.style.display = n ? '' : 'none'; } });
   const ment = chatChannels().some(c => { const r = CHAT.reads[c] || ''; return (CHAT.msgs[c] || []).some(m => m.created_at > r && chatMentionsMe(m)); });
   document.body.classList.toggle('chat-ment', ment);
-  const base = 'COMPLETE CRM'; document.title = n ? `(${t}) ${base}` : base;
+  const base = 'AURA CRM'; document.title = n ? `(${t}) ${base}` : base;
   try { if (navigator.setAppBadge) n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } catch (e) {}
 }
 /* ---- otvaranje ---- */
