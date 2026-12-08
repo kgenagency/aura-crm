@@ -4,3 +4,4 @@ window.CRM_SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzd
 window.CRM_SITE_URL = 'https://auracoki.netlify.app';   // adresa sajta (menja se i u CRM-u: Sajt → izmena linka)
 window.CRM_TEAM = { lazar: { name: 'Lazar', voc: 'Lazare', f: false } };
 window.CRM_ADMIN = 'lazar';
+window.CRM_NO_STOCK = true;   // AURA ne vodi stanje: bez upozorenja za zalihe, CRM ne šalje stanje na Shopify

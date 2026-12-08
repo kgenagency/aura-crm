@@ -1,5 +1,5 @@
 /* ================= AURA CRM (na osnovu COMPLETE CRM) ================= */
-const APP_BUILD = '202612081015';
+const APP_BUILD = '202612081100';
 try { fetch(location.pathname + '?chk=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/HTML_BUILD="(\d+)"/); if (m && m[1] > APP_BUILD && sessionStorage.getItem('aura_upd') !== m[1]) { sessionStorage.setItem('aura_upd', m[1]); location.replace(location.pathname + '?v=' + m[1]); } }).catch(() => {}); } catch (e) {}
 if (window.HTML_BUILD !== APP_BUILD) {
   // stranica i kod nisu iste verzije (keš) → učitaj ponovo sveže
@@ -64,7 +64,8 @@ const SHOP_URL_DEFAULT = window.CRM_SITE_URL || 'https://auracoki.netlify.app';
 const setting = (k, d = '') => (state.settings.find(x => x.key === k)?.value ?? d);
 const siteUrl = () => setting('site_url', SHOP_URL_DEFAULT) || SHOP_URL_DEFAULT;
 Object.assign(ST, Object.fromEntries(POST_ST.map(s => [s.key, s.label])), Object.fromEntries(IDEA_ST.map(s => [s.key, s.label])));
-const lowT = () => +LS.get('crm_low', '2');
+const NO_STOCK_MODE = !!window.CRM_NO_STOCK;
+const lowT = () => NO_STOCK_MODE ? -Infinity : +LS.get('crm_low', '2');
 
 const LS = {
   get(k, d) { try { return localStorage.getItem('aura:' + k) ?? d; } catch (e) { return d; } },
@@ -197,6 +198,7 @@ async function adjustStock(orderItems, sign) {
   }
 }
 async function stockAlert(v, from, to) {
+  if (NO_STOCK_MODE) return;
   const t = lowT(), p = product(v.product_id);
   if (!p) return;
   if (to <= 0 && from > 0) await log({ product_id: p.id, type: 'alert', body: `${p.name} ${v.size} je rasprodat` });
@@ -3913,7 +3915,7 @@ const BOT_FAQ = [
   { g: [['backup', 'rezerv', 'sigurn', 'bezbed']], a: 'Podaci se čuvaju zauvek: obrisano ide u arhivu, svaka promena se beleži, a svake noći u 03:30 pravi se rezervna kopija cele baze na GitHub-u.', b: [['Istorija', 'tab:history']] },
   { g: [['istorij', 'prekretnic', 'dogadja', 'vremensk']], a: 'Istorija je vremenska linija svega. Važan događaj (lansiranje, nova kolekcija…) dodaješ dugmetom <b>Zabeleži događaj</b>.', b: [['Zabeleži događaj', 'act:Zabeleži događaj u istoriji'], ['Istorija', 'tab:history']] },
   { g: [['obavestenj', 'notifikac', 'push', 'na telefon', 'stize poruka', 'stizu poruke']], a: 'CRM može da šalje <b>obaveštenja na telefon i računar</b>, i kad je zatvoren: kad ti neko dodeli zadatak, kad neko završi zadatak koji si dodelio/la, nova porudžbina, nova prijava povrata i jutarnji podsetnik u 8h. Uključuješ ih na svakom uređaju posebno: <b>zvonce gore → Obaveštenja na ovom uređaju → Uključi</b> (na telefonu i u meniju sa tri crtice, dugme 📲). Tu biraš šta da ti stiže i šalješ probu. Na iPhone-u prvo dodaj CRM na početni ekran iz Safari-ja. Na Androidu instaliraj CRM kao aplikaciju (u istom prozoru dugme <b>Instaliraj AURA aplikaciju</b>), pa obaveštenja stižu kao od aplikacije AURA, i tu možeš da preuzmeš <b>AURA zvuk</b> i postaviš ga kao zvuk obaveštenja. Na iPhone-u Apple ne dozvoljava poseban zvuk.', b: [] },
-  { g: [['dobavlj', 'snabdev', 'supplier', 'od koga']], a: 'Dobavljači su u Parfemima, odmah ispod brojki: kartica za svakog dobavljača (svi koje upišete) sa brojem modela, komada na stanju, nabavnom vrednošću, koliko je prodato i spiskom modela. Klik na karticu filtrira tabelu modela samo na tog dobavljača (✕ pored naslova Modeli vraća sve). U tabeli je kolona „Dobavljač“: izaberi iz liste ili „＋ Novi dobavljač…“; može i u kartici komada. „Bez dobavljača“ pokazuje šta još nije upisano.', b: [['Otvori Garderobu', 'tab:products']] },
+  { g: [['dobavlj', 'snabdev', 'supplier', 'od koga']], a: 'Dobavljači su u Parfemima, odmah ispod brojki: kartica za svakog dobavljača (svi koje upišete) sa brojem modela, komada na stanju, nabavnom vrednošću, koliko je prodato i spiskom modela. Klik na karticu filtrira tabelu modela samo na tog dobavljača (✕ pored naslova Modeli vraća sve). U tabeli je kolona „Dobavljač“: izaberi iz liste ili „＋ Novi dobavljač…“; može i u kartici komada. „Bez dobavljača“ pokazuje šta još nije upisano.', b: [['Otvori Parfeme', 'tab:products']] },
   { g: [['oznac', 'tagu', 'tagov', 'pomen', 'mention']], a: 'Označavanje (@): u bilo kom polju gde pišeš (ideja za video, hook, skripta, zadatak, beleška, porudžbina, komentar…) kucaj @ i iskoče članovi tima i „svi“; dodirni ime ili pritisni Enter. Kad se sačuva, označena osoba dobija obaveštenje na telefon sa tim tekstom, a klik otvara baš tu stavku; ako je u CRM-u, iskoči kartica. @Ime je svuda istaknuto zlatnom bojom (tvoje jače). Obaveštenje stiže samo za novu oznaku, ne svaki put kad se tekst izmeni. Pri zaduživanju postoji i dugme „Ceo tim“. Izbor u obaveštenjima: „Kad te neko označi (@)“.' },
   { g: [['izmen', 'promen', 'preimen', 'menja'], ['zadat', 'task', 'naziv', 'opis', 'ime']], a: 'Izmena zadatka: otvori zadatak (Taskovi → klik na zadatak) i klikni na naslov ili na bilo koje polje u Detaljima: Stavka (naziv ideje, komada, kupca…), Zadatak (šta treba da se uradi), a kod objava i Hook i Skripta, kod predloga Opis. Otvori se polje, izmeni, pa Sačuvaj (kod naziva i Enter). Gore u zadatku se isto tako menjaju Zaduženi (klikni imena ili Ceo tim), Rok (datum, tačno vreme, Danas, Sutra, Bez roka), Prioritet i Sekcija (beleška može u bilo koju sekciju ili uz promociju, predlog između Sajta i Pakovanja). Svako može da menja sve, a u Aktivnosti ostaje zapisano ko je šta promenio.', b: [['Otvori Taskove', 'tab:tasks']] },
   { g: [['prioritet', 'hitno', 'hitan', 'hitna', 'rok', 'vreme roka', 'alarm', 'podsetnik za rok']], a: 'Prioritet i tačno vreme roka: u svakom formularu zadatka pored datuma je polje za vreme (npr. 14:30) i izbor prioriteta Hitno 🚩, Visok, Normalan ili Nizak. Kad zadatak ima vreme, ceo tim dobija podsetnik sat pre roka. Hitni zadaci su jači: svi dobijaju obaveštenje odmah kad se označe kao hitni, pa 15 min pre roka, u roku i na svakih 30 min dok kasne (samo od 8 do 23h), dok se ne završe. Ta obaveštenja izgledaju drugačije: crvena (hitno) ili zlatna (rok) ikonica, duža vibracija, ostaju na ekranu i imaju dugmad Gotovo i Otvori. U CRM-u iskoči velika kartica sa posebnim zvukom. Uključuje se u zvonce → Obaveštenja → „Rokovi i hitni zadaci“ (uključeno je odmah). Zadaci bez vremena i dalje stižu u jutarnjem podsetniku u 8h.', b: [['Otvori Taskove', 'tab:tasks']] },

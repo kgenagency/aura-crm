@@ -870,7 +870,7 @@ do $$ declare c text; begin
 end $$;
 alter table public.a_chat_messages add constraint a_chat_messages_channel_chk check (
   channel = 'tim' or channel ~ '^dm:[a-z]+:[a-z]+$'
-  or channel ~ '^task:h_(notes|posts|site_ideas|packaging|returns|promotions|orders|customers|products|story_sections):[0-9a-f-]{36}$');
+  or channel ~ '^task:a_(notes|posts|site_ideas|packaging|returns|promotions|orders|customers|products|story_sections):[0-9a-f-]{36}$');
 alter table public.a_chat_messages add column if not exists kind text;
 alter table public.a_chat_messages drop constraint if exists a_chat_messages_kind_chk;
 alter table public.a_chat_messages add constraint a_chat_messages_kind_chk check (kind is null or kind = 'huddle');
@@ -1021,7 +1021,7 @@ begin
   if new.op = 'INSERT' and new.tbl in ('a_orders', 'a_returns') then rel := true; end if;
   if jsonb_typeof(new.new_row -> 'assignees') = 'array' and jsonb_array_length(new.new_row -> 'assignees') > 0
      and (new.op = 'INSERT' or ch ? 'assignees' or ch ? 'task_done_at' or ch ? 'task_prio') then rel := true; end if;
-  if new.tbl like 'h\_%' and new.new_row is not null
+  if new.tbl like 'a\_%' and new.new_row is not null
      and (case when new.op = 'INSERT' or new.changed is null then new.new_row::text else new.changed::text end) ~* '@(lazar|svi|sve|all)' then rel := true; end if;
   if not rel then return new; end if;
   select v into sec from public.a_private where k = 'push_hook';
@@ -1094,7 +1094,7 @@ begin
     insert into a_activities (order_id, type, author, body)
     values (nid, 'system', 'Shopify', 'Porudžbina stigla sa sajta ' || coalesce(o->>'order_no', '') || ' (Shopify)' ||
             case when exists (select 1 from jsonb_array_elements(coalesce(o->'items', '[]'::jsonb)) e where nullif(e->>'variant_id', '') is null)
-                 then ' · neki artikli nisu povezani sa Garderobom, stanje za njih nije skinuto' else '' end);
+                 then ' · neki artikli nisu povezani sa Parfemima, stanje za njih nije skinuto' else '' end);
     return jsonb_build_object('created', true, 'id', nid, 'items', n_items);
   end if;
   -- već postoji: otkazivanje i slanje (praćenje) sa Shopify-ja
@@ -1191,7 +1191,7 @@ begin
 end $function$;
 revoke all on function public.a_shopify_product_in(uuid, jsonb, jsonb) from public, anon, authenticated;
 
--- novi proizvod napravljen na Shopify-ju: poveže se sa istim modelom u CRM-u ako postoji (po imenu), inače se doda u Garderobu
+-- novi proizvod napravljen na Shopify-ju: poveže se sa istim modelom u CRM-u ako postoji (po imenu), inače se doda u Parfeme
 create or replace function public.a_shopify_product_new(p jsonb)
  returns jsonb language plpgsql security definer set search_path to 'public'
 as $function$
@@ -1200,18 +1200,18 @@ begin
   perform set_config('request.jwt.claims', '{"email":"shopify@aura.local"}', true);
   select id into pid from a_products where shopify_product_id = p->>'shopify_product_id' limit 1;
   if pid is not null then return jsonb_build_object('exists', pid); end if;
-  select id into pid from a_products where deleted_at is null and shopify_product_id is null and upper(name) in (upper(p->>'name'), base) limit 1;
+  select id into pid from a_products where deleted_at is null and shopify_product_id is null and upper(name) = upper(p->>'name') limit 1;
   if pid is not null then
     update a_products set shopify_product_id = p->>'shopify_product_id' where id = pid; linked := true;
   else
-    insert into a_products (name, category, sell_price, compare_price, status, image_url, shopify_product_id)
-    values (p->>'name', nullif(p->>'category', ''), coalesce(nullif(p->>'sell_price', '')::numeric, 0), nullif(p->>'compare_price', '')::numeric,
+    insert into a_products (name, category, material, sell_price, compare_price, status, image_url, shopify_product_id)
+    values (p->>'name', nullif(p->>'category', ''), nullif(p->>'material', ''), coalesce(nullif(p->>'sell_price', '')::numeric, 0), nullif(p->>'compare_price', '')::numeric,
             coalesce(nullif(p->>'status', ''), 'draft'), nullif(p->>'image_url', ''), p->>'shopify_product_id')
     returning id into pid;
   end if;
   r := public.a_shopify_product_in(pid, '{}'::jsonb, coalesce(p->'variants', '[]'::jsonb));
   insert into a_activities (product_id, type, author, body)
-  values (pid, 'system', 'Shopify', case when linked then 'Model povezan sa proizvodom na Shopify-ju' else 'Nov model napravljen na Shopify-ju, dodat u Garderobu' end);
+  values (pid, 'system', 'Shopify', case when linked then 'Parfem povezan sa proizvodom na Shopify-ju' else 'Parfem uvezen sa Shopify-ja' end);
   return jsonb_build_object('id', pid, 'linked', linked, 'variants', r);
 end $function$;
 revoke all on function public.a_shopify_product_new(jsonb) from public, anon, authenticated;
@@ -1257,7 +1257,7 @@ begin
             coalesce(nullif((select v from a_private where k = 'ship_cost_default'), '')::numeric, 0))
     returning id into nid;
     for it in select * from jsonb_array_elements(coalesce(o->'items', '[]'::jsonb)) loop
-      -- artikal koji nije povezan sa Garderobom: model po prvoj reči naziva (npr. "IRIS duks – Bež" -> IRIS), da nabavna ne bude 0
+      -- artikal koji nije povezan sa Parfemima: model po prvoj reči naziva (npr. "IRIS duks – Bež" -> IRIS), da nabavna ne bude 0
       select id into fb_pid from a_products where deleted_at is null and upper(name) = upper(split_part(trim(it->>'name'), ' ', 1)) limit 1;
       insert into a_order_items (order_id, product_id, variant_id, name, size, qty, unit_price, unit_cost)
       values (nid, coalesce(nullif(it->>'product_id', '')::uuid, (select product_id from a_variants where id = nullif(it->>'variant_id', '')::uuid), fb_pid),
@@ -1277,7 +1277,7 @@ begin
     insert into a_activities (order_id, type, author, body)
     values (nid, 'system', 'Shopify', 'Porudžbina stigla sa sajta ' || coalesce(o->>'order_no', '') || ' (Shopify)' ||
             case when exists (select 1 from jsonb_array_elements(coalesce(o->'items', '[]'::jsonb)) e where nullif(e->>'variant_id', '') is null)
-                 then ' · neki artikli nisu povezani sa Garderobom, stanje za njih nije skinuto' else '' end);
+                 then ' · neki artikli nisu povezani sa Parfemima, stanje za njih nije skinuto' else '' end);
     return jsonb_build_object('created', true, 'id', nid, 'items', n_items);
   end if;
   -- već postoji: otkazivanje i slanje (praćenje) sa Shopify-ja
@@ -1373,7 +1373,7 @@ begin
   if new.op = 'INSERT' and new.tbl in ('a_orders', 'a_returns', 'a_abandoned') then rel := true; end if;
   if jsonb_typeof(new.new_row -> 'assignees') = 'array' and jsonb_array_length(new.new_row -> 'assignees') > 0
      and (new.op = 'INSERT' or ch ? 'assignees' or ch ? 'task_done_at' or ch ? 'task_prio') then rel := true; end if;
-  if new.tbl like 'h\_%' and new.new_row is not null
+  if new.tbl like 'a\_%' and new.new_row is not null
      and (case when new.op = 'INSERT' or new.changed is null then new.new_row::text else new.changed::text end) ~* '@(lazar|svi|sve|all)' then rel := true; end if;
   if not rel then return new; end if;
   select v into sec from public.a_private where k = 'push_hook';
