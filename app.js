@@ -1,5 +1,5 @@
 /* ================= AURA CRM (na osnovu COMPLETE CRM) ================= */
-const APP_BUILD = '202612081100';
+const APP_BUILD = '202612091000';
 try { fetch(location.pathname + '?chk=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/HTML_BUILD="(\d+)"/); if (m && m[1] > APP_BUILD && sessionStorage.getItem('aura_upd') !== m[1]) { sessionStorage.setItem('aura_upd', m[1]); location.replace(location.pathname + '?v=' + m[1]); } }).catch(() => {}); } catch (e) {}
 if (window.HTML_BUILD !== APP_BUILD) {
   // stranica i kod nisu iste verzije (keš) → učitaj ponovo sveže
@@ -1364,7 +1364,7 @@ async function addComment(input) {
 }
 
 /* ---------- DOBAVLJAČI u Parfemima: od koga je šta uzeto, filter po dobavljaču ---------- */
-const SUP_BASE = ['EuroAsia (Blok 70)', 'Belmax Center'];
+const SUP_BASE = [];
 const SUP = { f: LS.get('crm_supf', 'all'), edit: null };
 const supName = (s) => String(s || '').trim();
 function supList() { const m = new Map(); SUP_BASE.forEach(s => m.set(fold(s), s)); state.products.forEach(p => { const s = supName(p.supplier); if (s && !m.has(fold(s))) m.set(fold(s), s); }); return [...m.values()]; }
